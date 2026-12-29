@@ -1,6 +1,7 @@
 from huggingface_hub import hf_hub_download
 import cv2
 import numpy as np
+import math
 modelPath = hf_hub_download(
     repo_id='litert-community/MediaPipe-HandLandmarker-Full',
     filename='hand_landmarker.task',
@@ -18,6 +19,7 @@ detector = vision.HandLandmarker.create_from_options(options)
 smoothx = None
 smoothy = None
 points = [[]]
+eraser = False
 thing = 0.4
 color = (0, 255, 0)
 strokeWidth = 2
@@ -27,7 +29,6 @@ while True:
     rgbImg = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     h, w=image.shape[:2]
     detectionResult = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgbImg))
-    
     if detectionResult.hand_landmarks:
         indexTip = detectionResult.hand_landmarks[0][8]
         if len(points) - 1 < 0:
@@ -41,13 +42,12 @@ while True:
             else:
                 smoothx = int(thing * int(indexTip.x * w) + (1 - thing) * smoothx)
                 smoothy = int(thing * int(indexTip.y * h) + (1 - thing) * smoothy)
-                
+            
             if strokeWidth < 2:
                 strokeWidth = 2
-            points[x].append((smoothx, smoothy, color, strokeWidth)) 
+             
         else:
-            if len(points[-1]) > 0:
-                points.append([])
+            
             smoothx = None
             smoothy = None
     else:
@@ -55,9 +55,48 @@ while True:
         smoothy = None
         if len(points[-1]) > 0:
             points.append([])
+    if not eraser:
+        
+        if detectionResult.hand_landmarks and smoothx is not None and smoothy is not None:
+            points[x].append((smoothx, smoothy, color, strokeWidth))
+        else:
+            if len(points[-1]) > 0:
+                points.append([])
+        
+    if eraser:
+        if smoothx is not None and smoothy is not None:
+            cv2.circle(image, (smoothx, smoothy), strokeWidth + 16, (0, 0, 0), 1)
+        for i in range(len(points)):
+            if len(points[i]) > 0 and smoothx is not None and smoothy is not None:
+                for j in range(len(points[i])):
+                    if math.sqrt((smoothx - points[i][j][0])**2 + (smoothy - points[i][j][1])**2) < strokeWidth + 15:
+                        points[i][j] = [1, 1, 1, 1]
+        newpoints = []
+        stroke = []
+        for i in range(len(points)):
+            for j in range(len(points[i])):
+                if points[i][j] != [1, 1, 1, 1]:
+                    stroke.append(points[i][j])
+                else:
+                    if stroke:
+                        newpoints.append(stroke)
+                        stroke = []
+            if stroke:
+                newpoints.append(stroke)
+                stroke = []
+        points = newpoints
+        if not points or points[-1]:
+            points.append([])
+        
     for stroke in points:
         for i in range(1, len(stroke)):
             cv2.line(image, stroke[i-1][:2], stroke[i][:2], stroke[i-1][2], stroke[i-1][3])
+
+
+                    
+                
+    
+
     cv2.circle(image, (30, 27), min(20, strokeWidth), color, -1)
     cv2.circle(image, (30, 27), min(20, strokeWidth), (0, 0, 0), 1)
     if color == (43, 75, 238):
@@ -102,6 +141,9 @@ while True:
     elif key == ord('-'):
         strokeWidth -= 1
     elif key == ord('s'):
+        cv2.putText(image, "GO TO TERMINAL TO GIVE INPUT", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
+        cv2.imshow("DrawIt", image)
+        cv2.waitKey(1)
         bg = input("Do you want the background to be a blank canvas or your webcam input? (blank, webcam): ")
         while bg != "blank" and bg != "webcam":
             print("This is not valid.")
@@ -115,6 +157,8 @@ while True:
                 cv2.line(canvas, stroke[i - 1][:2], stroke[i][:2], stroke[i - 1][2], stroke[i - 1][3])
         fileName = input("Enter what you want the file to be named (Do not include file extension): ")
         cv2.imwrite(fileName + ".png", canvas)
+    elif key == ord('e'):
+        eraser = not eraser
 detector.close()
 capture.release()
 cv2.destroyAllWindows()
