@@ -6,14 +6,14 @@ modelPath = hf_hub_download(
     repo_id='litert-community/MediaPipe-HandLandmarker-Full',
     filename='hand_landmarker.task',
 )
-capture = cv2.VideoCapture(1)
+capture = cv2.VideoCapture(2)
 
 import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 baseOptions = python.BaseOptions(model_asset_path=modelPath)
-options = vision.HandLandmarkerOptions(base_options=baseOptions, num_hands=2)
+options = vision.HandLandmarkerOptions(base_options=baseOptions, num_hands=2, min_hand_detection_confidence=0.3,min_hand_presence_confidence=0.3, min_tracking_confidence=0.3)
 
 detector = vision.HandLandmarker.create_from_options(options)
 smoothx = None
@@ -23,6 +23,80 @@ eraser = False
 thing = 0.4
 color = (0, 255, 0)
 strokeWidth = 2
+def sides(start, end, test):
+    deltaX = end[0] - start[0]
+    deltaY = end[1] - start[1]
+    #Actually using concepts from school math!
+    
+
+    
+
+    #check if on right or left by seeing x value of line segment at the height of test point
+
+    
+
+    rightLeft = None
+    if deltaY != 0:
+        
+        dxdy = deltaX/deltaY
+        xAtTestY = dxdy * (test[1] - start[1]) + start[0]
+        if xAtTestY < test[0]:
+            rightLeft = 1
+        elif xAtTestY > test[0]:
+            rightLeft = -1
+        else:
+            rightLeft = 0
+    else:
+        rightLeft = 0
+    
+
+    topBottom = None
+    
+    if deltaX != 0:
+        dydx = deltaY/deltaX
+        yAtTestX = dydx * (test[0] - start[0]) + start[1]
+        if yAtTestX < test[1]:
+            topBottom = 1
+        elif yAtTestX > test[1]:
+            topBottom = -1
+        else:
+            topBottom = 0
+
+    return (rightLeft, topBottom)
+def oppositeSides(side1, side2):
+    if (side1[0] == 1 and side2[0] == 1) or (side1[0] == -1 and side2[0] == -1):
+        return False
+    if side1[0] == 0 and side2[0] == 0:
+        if (side1[1] == 1 and side2[1] == 1) or (side1[1] == -1 and side2[1] == -1):
+            return False
+    return True
+def segmentsCross(startA, endA, startB, endB):
+    sideStart = sides(startA, endA, startB)
+    sideEnd = sides(startA, endA, endB)
+    conditionA = oppositeSides(sideStart, sideEnd)
+    
+    sideStart = sides(startB, endB, startA)
+    sideEnd = sides(startB, endB, endA)
+    conditionB = oppositeSides(sideStart, sideEnd)
+
+    return conditionA and conditionB
+def isClosedLoop(stroke):
+    newStroke = []
+    for point in stroke:
+        newStroke.append((point[0], point[1]))
+    segments = []
+    stroke = newStroke
+    for i in range(len(stroke) - 1):
+        segments.append([(stroke[i][0], stroke[i][1]), (stroke[i + 1][0], stroke[i + 1][1])])
+    for i in range(len(segments)):
+        for j in range(i + 2, len(segments)):
+            if (segmentsCross(segments[i][0], segments[i][1], segments[j][0], segments[j][1])):
+                return True
+    return False
+    
+
+
+            
 while True:
     ret, image = capture.read()
     image = cv2.flip(image, 1)
@@ -55,15 +129,17 @@ while True:
         smoothy = None
         if len(points[-1]) > 0:
             points.append([])
-    if not eraser:
+    if not eraser or lasso:
         
         if detectionResult.hand_landmarks and smoothx is not None and smoothy is not None:
             points[x].append((smoothx, smoothy, color, strokeWidth))
         else:
             if len(points[-1]) > 0:
+                print("Closed Loop: " + str(isClosedLoop(points[-1])))
                 points.append([])
+                
         
-    if eraser:
+    elif eraser:
         if smoothx is not None and smoothy is not None:
             cv2.circle(image, (smoothx, smoothy), strokeWidth + 16, (0, 0, 0), 1)
         for i in range(len(points)):
@@ -92,6 +168,7 @@ while True:
         for i in range(1, len(stroke)):
             cv2.line(image, stroke[i-1][:2], stroke[i][:2], stroke[i-1][2], stroke[i-1][3])
 
+        
 
                     
                 
@@ -159,6 +236,11 @@ while True:
         cv2.imwrite(fileName + ".png", canvas)
     elif key == ord('e'):
         eraser = not eraser
+    elif key == ord('l'):
+        lasso = not lasso
+        cv2.putText(image, "Draw A Closed Loop To Edit Properties.", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
+        cv2.imshow()
+        cv2.waitKey(1)
 detector.close()
 capture.release()
 cv2.destroyAllWindows()
