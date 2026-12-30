@@ -7,7 +7,7 @@ modelPath = hf_hub_download(
     filename='hand_landmarker.task',
 )
 capture = cv2.VideoCapture(2)
-
+lassoColor = (128, 128, 128)
 import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
@@ -23,18 +23,45 @@ eraser = False
 thing = 0.4
 color = (0, 255, 0)
 strokeWidth = 2
+lasso = False
+def pointInLasso(x, y, lasso):
+    newLasso = []
+    for point in lasso:
+        newLasso.append((point[0], point[1]))
+    lineStart = (x, y)
+    lineEnd = (10000, y)
+    count = 0
+
+    for i in range(len(newLasso) - 1):
+        segStart = newLasso[i]
+        segEnd = newLasso[i + 1]
+
+        if segmentsCross(lineStart, lineEnd, segStart, segEnd):
+            count += 1
+    if len(newLasso) > 1 and segmentsCross(lineStart, lineEnd, newLasso[-1], newLasso[0]):
+        count += 1
+    return count % 2 == 1
+
+    
+
+   # ray casting
+
+    
+        
+    
+def  strokesInLasso(lasso, points):
+    selectedStrokes = []
+    for i, stroke in enumerate(points):
+        for point in stroke:
+            if pointInLasso(point[0], point[1], lasso):
+                selectedStrokes.append(i)
+                break
+    return selectedStrokes
 def sides(start, end, test):
     deltaX = end[0] - start[0]
     deltaY = end[1] - start[1]
     #Actually using concepts from school math!
-    
-
-    
-
     #check if on right or left by seeing x value of line segment at the height of test point
-
-    
-
     rightLeft = None
     if deltaY != 0:
         
@@ -61,6 +88,8 @@ def sides(start, end, test):
             topBottom = -1
         else:
             topBottom = 0
+    else:
+        topBottom = 0
 
     return (rightLeft, topBottom)
 def oppositeSides(side1, side2):
@@ -127,17 +156,20 @@ while True:
     else:
         smoothx = None
         smoothy = None
-        if len(points[-1]) > 0:
-            points.append([])
+        
     if not eraser or lasso:
         
         if detectionResult.hand_landmarks and smoothx is not None and smoothy is not None:
-            points[x].append((smoothx, smoothy, color, strokeWidth))
+            points[x].append((smoothx, smoothy, (lassoColor if lasso else color), strokeWidth))
         else:
             if len(points[-1]) > 0:
-                print("Closed Loop: " + str(isClosedLoop(points[-1])))
+                if lasso:
+                    if isClosedLoop(points[-1]):
+                        selected = strokesInLasso(points[-1], points[:-1])
+                        for i in selected:
+                            points[i] = [(p[0], p[1], (43, 75, 238), p[3]) for p in points[i]]
+                    points.pop()
                 points.append([])
-                
         
     elif eraser:
         if smoothx is not None and smoothy is not None:
@@ -205,19 +237,19 @@ while True:
         points.append([])
         smoothx = None
         smoothy = None
-    elif key == ord('g'):
+    elif key == ord('g') and not lasso:
         color = (0, 255, 0)
-    elif key ==ord('b'):
+    elif key ==ord('b') and not lasso:
         color = (0, 0, 0)
-    elif key ==ord('w'):
+    elif key ==ord('w') and not lasso:
         color = (255, 255, 255)
-    elif key == ord('r'):
+    elif key == ord('r') and not lasso:
         color = (43, 75, 238)
-    elif key == ord('+'):
+    elif key == ord('+') and not lasso:
         strokeWidth += 1
-    elif key == ord('-'):
+    elif key == ord('-') and not lasso:
         strokeWidth -= 1
-    elif key == ord('s'):
+    elif key == ord('s') and not lasso:
         cv2.putText(image, "GO TO TERMINAL TO GIVE INPUT", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
         cv2.imshow("DrawIt", image)
         cv2.waitKey(1)
@@ -231,7 +263,8 @@ while True:
             canvas = image
         for stroke in points:
             for i in range(1, len(stroke)):
-                cv2.line(canvas, stroke[i - 1][:2], stroke[i][:2], stroke[i - 1][2], stroke[i - 1][3])
+                if stroke[1][2] != (128, 128, 128):
+                    cv2.line(canvas, stroke[i - 1][:2], stroke[i][:2], stroke[i - 1][2], stroke[i - 1][3])
         fileName = input("Enter what you want the file to be named (Do not include file extension): ")
         cv2.imwrite(fileName + ".png", canvas)
     elif key == ord('e'):
@@ -239,7 +272,7 @@ while True:
     elif key == ord('l'):
         lasso = not lasso
         cv2.putText(image, "Draw A Closed Loop To Edit Properties.", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
-        cv2.imshow()
+        cv2.imshow("DrawIt", image)
         cv2.waitKey(1)
 detector.close()
 capture.release()
