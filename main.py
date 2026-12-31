@@ -3,6 +3,8 @@ import cv2
 import numpy as np
 import math
 import os
+import sys
+import time
 saveDir = os.path.join(os.path.expanduser("~"), "Downloads")
 os.makedirs(saveDir, exist_ok=True)
 
@@ -12,18 +14,23 @@ modelPath = hf_hub_download(
 )
 saving = False
 fileName = ""
-capture = None
-for i in range(5):
-    cap = cv2.VideoCapture(i)
-    if cap.isOpened():
-        ret, useless = cap.read()
-        if ret:
-            capture = cap
-            break
-    cap.release()
-if capture is None:
+cameras = []
+for attempt in range(15):
+    for i in range(5):
+        cap = cv2.VideoCapture(i)
+        if cap.isOpened():
+            ret, useless = cap.read()
+            if ret:
+                cameras.append(i)
+        cap.release()
+    if cameras:
+        break
+if not cameras:
     print("No camera found")
-    exit()
+    sys.exit()
+camIndex = 0
+capture = cv2.VideoCapture(cameras[camIndex])
+
 lassoColor = (128, 128, 128)
 import mediapipe as mp
 from mediapipe.tasks import python
@@ -160,6 +167,7 @@ def applySize(increased):
             points[i] = newThing
             
 while True:
+    
     ret, image = capture.read()
     image = cv2.flip(image, 1)
     rgbImg = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
@@ -273,7 +281,7 @@ while True:
     else:
         mode = "Draw"
         modecolor = (0,255,0)
-    cv2.rectangle(image, (0, 0), (400, 270), (50, 50, 50), 5)
+    cv2.rectangle(image, (0, 0), (400, 290), (50, 50, 50), 5)
     cv2.putText(image, "Mode: " + mode, (60, 213), cv2.FONT_HERSHEY_SIMPLEX, 0.55, modecolor, 1)
     cv2.putText(image, "[e] Eraser", (60, 193), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image, "[l] Lasso", (60, 173), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
@@ -287,6 +295,8 @@ while True:
     if selected != []:
         cv2.putText(image, "[x] Delete", (60, 233), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
         cv2.putText(image, "[d] Duplicate", (60, 253), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+    if len(cameras) > 1:
+        cv2.putText(image, "[m] Switch Cam (" + str(camIndex + 1) + "/" + str(len(cameras)) + ")", (60, 273), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
     if lasso and selected == []:
         cv2.putText(image, "Draw a Closed Loop", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 1)
     cv2.imshow("DrawIt", image)
@@ -531,6 +541,12 @@ while True:
             points.append([])
             selected = newSelected
             lassoLoop = [(p[0] + 50, p[1] + 50) for p in lassoLoop]
+    elif key == ord('m') and len(cameras) > 1:
+        capture.release()
+        camIndex = (camIndex + 1) % len(cameras)
+        capture = cv2.VideoCapture(cameras[camIndex])
+        smoothx = None
+        smoothy = None
 detector.close()
 capture.release()
 cv2.destroyAllWindows()
