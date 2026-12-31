@@ -2,11 +2,28 @@ from huggingface_hub import hf_hub_download
 import cv2
 import numpy as np
 import math
+import os
+saveDir = os.path.join(os.path.expanduser("~"), "Downloads")
+os.makedirs(saveDir, exist_ok=True)
+
 modelPath = hf_hub_download(
     repo_id='litert-community/MediaPipe-HandLandmarker-Full',
     filename='hand_landmarker.task',
 )
-capture = cv2.VideoCapture(2)
+saving = False
+fileName = ""
+capture = None
+for i in range(5):
+    cap = cv2.VideoCapture(i)
+    if cap.isOpened():
+        ret, useless = cap.read()
+        if ret:
+            capture = cap
+            break
+    cap.release()
+if capture is None:
+    print("No camera found")
+    exit()
 lassoColor = (128, 128, 128)
 import mediapipe as mp
 from mediapipe.tasks import python
@@ -22,29 +39,26 @@ points = [[]]
 eraser = False
 thing = 0.4
 color = (0, 255, 0)
-strokeWidth = 2
+strokeWidth = 5
 lasso = False
+selected = []
+lassoLoop = []
+changex = 0
+changey = 0
+prevY = None
+prevX = None
 def pointInLasso(x, y, lasso):
-    newLasso = []
-    for point in lasso:
-        newLasso.append((point[0], point[1]))
-    lineStart = (x, y)
-    lineEnd = (10000, y)
-    count = 0
+    inside = False
+    a = len(lasso)
+    b = len(lasso) - 1
+    for i in range(a):
+        xSubI, ySubI = lasso[i][0], lasso[i][1]
+        xSubJ, ySubJ = lasso[b][0], lasso[b][1]
 
-    for i in range(len(newLasso) - 1):
-        segStart = newLasso[i]
-        segEnd = newLasso[i + 1]
-
-        if segmentsCross(lineStart, lineEnd, segStart, segEnd):
-            count += 1
-    if len(newLasso) > 1 and segmentsCross(lineStart, lineEnd, newLasso[-1], newLasso[0]):
-        count += 1
-    return count % 2 == 1
-
-    
-
-   # ray casting
+        if ((ySubI > y) != (ySubJ > y)) and (x < (xSubJ - xSubI) * (y - ySubI) / (ySubJ - ySubI) + xSubI):
+            inside = not inside
+        b = i
+    return inside
 
     
         
@@ -122,9 +136,28 @@ def isClosedLoop(stroke):
             if (segmentsCross(segments[i][0], segments[i][1], segments[j][0], segments[j][1])):
                 return True
     return False
-    
+first = True
 
-
+def applyColor(color):
+    global selected
+    global lassoLoop
+    for i in selected:
+        if i < len(points):
+            newThing = []
+            for p in points[i]:
+                newThing.append((p[0], p[1], color, p[3]))
+            points[i] = newThing
+    selected = []
+    lassoLoop = []
+def applySize(increased):
+    global selected
+    global lassoLoop
+    for i in selected:
+        if i < len(points):
+            newThing = []
+            for p in points[i]:
+                newThing.append((p[0], p[1], p[2], max(2, p[3] + increased)))
+            points[i] = newThing
             
 while True:
     ret, image = capture.read()
@@ -159,15 +192,14 @@ while True:
         
     if not eraser or lasso:
         
-        if detectionResult.hand_landmarks and smoothx is not None and smoothy is not None:
+        if detectionResult.hand_landmarks and smoothx is not None and smoothy is not None and not (lasso and selected != []):
             points[x].append((smoothx, smoothy, (lassoColor if lasso else color), strokeWidth))
         else:
             if len(points[-1]) > 0:
                 if lasso:
                     if isClosedLoop(points[-1]):
+                        lassoLoop = points[-1]
                         selected = strokesInLasso(points[-1], points[:-1])
-                        for i in selected:
-                            points[i] = [(p[0], p[1], (43, 75, 238), p[3]) for p in points[i]]
                     points.pop()
                 points.append([])
         
@@ -195,12 +227,28 @@ while True:
         points = newpoints
         if not points or points[-1]:
             points.append([])
-        
+        selected = []        
     for stroke in points:
         for i in range(1, len(stroke)):
             cv2.line(image, stroke[i-1][:2], stroke[i][:2], stroke[i-1][2], stroke[i-1][3])
-
-        
+    for i in range(1, len(lassoLoop)):
+        cv2.line(image, lassoLoop[i-1][:2], lassoLoop[i][:2], lassoColor, 2)
+    if smoothx is not None and smoothy is not None and selected != [] and pointInLasso(smoothx, smoothy, lassoLoop):
+        if first:
+            prevX = smoothx
+            prevY = smoothy
+            first = False
+        else:
+            xDiff = smoothx - prevX
+            yDiff = smoothy - prevY
+            for i in selected:
+                if i < len(points):
+                    points[i] = [(p[0] + xDiff, p[1] + yDiff, p[2], p[3]) for p in points[i]]
+            lassoLoop = [(p[0] + xDiff, p[1] + yDiff) for p in lassoLoop]
+            prevX = smoothx
+            prevY = smoothy
+    else:
+        first = True
 
                     
                 
@@ -216,6 +264,19 @@ while True:
         printer = "black"
     elif color == (0, 255, 0):
         printer = "green"
+    if lasso:
+        mode = "Lasso"
+        modecolor = (255,0,0)
+    elif eraser:
+        mode = "Eraser"
+        modecolor = (0,165,255)
+    else:
+        mode = "Draw"
+        modecolor = (0,255,0)
+    cv2.rectangle(image, (0, 0), (400, 270), (50, 50, 50), 5)
+    cv2.putText(image, "Mode: " + mode, (60, 213), cv2.FONT_HERSHEY_SIMPLEX, 0.55, modecolor, 1)
+    cv2.putText(image, "[e] Eraser", (60, 193), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+    cv2.putText(image, "[l] Lasso", (60, 173), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image, "Size: " + str(strokeWidth) + " Color: " + printer, (60, 33), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image,"[G, R, B, W] Color", (60, 53), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image, "[+, -] Size", (60, 73), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
@@ -223,57 +284,253 @@ while True:
     cv2.putText(image, "[c] Clear", (60, 113), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image, "[s] Save" ,(60, 133), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     cv2.putText(image, "[q] Quit" ,(60, 153), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+    if selected != []:
+        cv2.putText(image, "[x] Delete", (60, 233), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+        cv2.putText(image, "[d] Duplicate", (60, 253), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+    if lasso and selected == []:
+        cv2.putText(image, "Draw a Closed Loop", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 1)
     cv2.imshow("DrawIt", image)
     key = cv2.waitKey(1) & 0xFF
     if key == ord('q'):
         break
     elif key == ord('c'):
         points = [[]]
+        selected = []
+        lassoLoop = []
     elif key == ord('z'):
         if len(points) > 0 and not points[-1]:
             points.pop()
         if len(points) > 0:
             points.pop()
         points.append([])
+        selected = []
         smoothx = None
         smoothy = None
-    elif key == ord('g') and not lasso:
-        color = (0, 255, 0)
-    elif key ==ord('b') and not lasso:
-        color = (0, 0, 0)
-    elif key ==ord('w') and not lasso:
-        color = (255, 255, 255)
-    elif key == ord('r') and not lasso:
-        color = (43, 75, 238)
-    elif key == ord('+') and not lasso:
-        strokeWidth += 1
-    elif key == ord('-') and not lasso:
-        strokeWidth -= 1
-    elif key == ord('s') and not lasso:
-        cv2.putText(image, "GO TO TERMINAL TO GIVE INPUT", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
-        cv2.imshow("DrawIt", image)
-        cv2.waitKey(1)
-        bg = input("Do you want the background to be a blank canvas or your webcam input? (blank, webcam): ")
-        while bg != "blank" and bg != "webcam":
-            print("This is not valid.")
-            bg = input("Do you want the background to be a blank canvas or your webcam input? (blank, webcam): ")
-        if bg == "blank":
-            canvas = np.full((h, w, 3), 255, dtype=np.uint8)
-        elif bg == "webcam":
-            canvas = image
-        for stroke in points:
-            for i in range(1, len(stroke)):
-                if stroke[1][2] != (128, 128, 128):
-                    cv2.line(canvas, stroke[i - 1][:2], stroke[i][:2], stroke[i - 1][2], stroke[i - 1][3])
-        fileName = input("Enter what you want the file to be named (Do not include file extension): ")
-        cv2.imwrite(fileName + ".png", canvas)
+        lassoLoop = []
+    elif key == ord('g'):
+        if selected != []:
+            applyColor((0, 255, 0))
+        else:
+            color = (0, 255, 0)
+    elif key ==ord('b'):
+        if selected != []:
+            applyColor((0, 0, 0))
+        else:
+            color = (0, 0, 0)
+    elif key ==ord('w'):
+        if selected != []:
+            applyColor((255, 255, 255))
+        else:
+            color = (255, 255, 255)
+    elif key == ord('r'):
+        if selected != []:
+            applyColor((43, 75, 238))
+        else:
+            color = (43, 75, 238)
+    elif key == ord('+'):
+        if selected != []:
+            applySize(1)
+        else:
+            strokeWidth += 1
+    elif key == ord('-'):
+        if selected != []:
+            applySize(-1)
+        else:
+            strokeWidth -= 1
+    elif key == ord('s'):
+        fileName = ""
+        saving = True
+        useWebcam = False
+        while saving:
+            ret, temp = capture.read()
+            temp = cv2.flip(temp, 1)
+            bgText = "Webcam" if useWebcam else "Canvas"
+            cv2.rectangle(temp, (200, 180), (640, 290), (30, 30, 30), -1)
+            cv2.putText(temp, "Save as: " + fileName, (220, 205), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+            cv2.putText(temp, "[Enter] Save [Esc] Cancel [Tab] Toggle BG", (220, 270), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+            cv2.putText(temp, "Background: " + bgText, (220, 240), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+            cv2.imshow("DrawIt", temp)
+            #jupiter 2011 reference
+            keis = cv2.waitKey(1) & 0xFF
+            if keis == 9:
+                useWebcam = not useWebcam
+            elif keis == 13 or keis == 10:
+                if fileName != "":
+                    if not useWebcam:
+                        canvas = np.full((h, w, 3), 255, dtype=np.uint8)
+                    else:
+                        canvas = image.copy()
+                    for stroke in points:
+                        for i in range(1, len(stroke)):
+                            if stroke[i][2] != (128, 128, 128):
+                                cv2.line(canvas, (stroke[i-1][0], stroke[i-1][1]), (stroke[i][0], stroke[i][1]), stroke[i][2], stroke[i][3])
+                    fullPath = os.path.join(saveDir, fileName + ".png")
+                    cv2.imwrite(fullPath, canvas)
+                saving = False
+            elif keis == 27:
+                saving = False
+            elif keis == 8 or keis == 127:
+                fileName = fileName[:-1]
+            elif keis == ord('a'):
+                fileName += 'a'
+            elif keis == ord('b'):
+                fileName += 'b'
+            elif keis == ord('c'):
+                fileName += 'c'
+            elif keis == ord('d'):
+                fileName += 'd'
+            elif keis == ord('e'):
+                fileName += 'e'
+            elif keis == ord('f'):
+                fileName += 'f'
+            elif keis == ord('g'):
+                fileName += 'g'
+            elif keis == ord('h'):
+                fileName += 'h'
+            elif keis == ord('i'):
+                fileName += 'i'
+            elif keis == ord('j'):
+                fileName += 'j'
+            elif keis == ord('k'):
+                fileName += 'k'
+            elif keis == ord('l'):
+                fileName += 'l'
+            elif keis == ord('m'):
+                fileName += 'm'
+            elif keis == ord('n'):
+                fileName += 'n'
+            elif keis == ord('o'):
+                fileName += 'o'
+            elif keis == ord('p'):
+                fileName += 'p'
+            elif keis == ord('q'):
+                fileName += 'q'
+            elif keis == ord('r'):
+                fileName += 'r'
+            elif keis == ord('s'):
+                fileName += 's'
+            elif keis == ord('t'):
+                fileName += 't'
+            elif keis == ord('u'):
+                fileName += 'u'
+            elif keis == ord('v'):
+                fileName += 'v'
+            elif keis == ord('w'):
+                fileName += 'w'
+            elif keis == ord('x'):
+                fileName += 'x'
+            elif keis == ord('y'):
+                fileName += 'y'
+            elif keis == ord('z'):
+                fileName += 'z'
+            elif keis == ord('0'):
+                fileName += '0'
+            elif keis == ord('1'):
+                fileName += '1'
+            elif keis == ord('2'):
+                fileName += '2'
+            elif keis == ord('3'):
+                fileName += '3'
+            elif keis == ord('4'):
+                fileName += '4'
+            elif keis == ord('5'):
+                fileName += '5'
+            elif keis == ord('6'):
+                fileName += '6'
+            elif keis == ord('7'):
+                fileName += '7'
+            elif keis == ord('8'):
+                fileName += '8'
+            elif keis == ord('9'):
+                fileName += '9'
+            elif keis == ord('_'):
+                fileName += '_'
+            elif keis == ord('-'):
+                fileName += '-'
+            elif keis == ord('.'):
+                fileName += '.'
+            elif keis == ord(' '):
+                fileName += ' '
+            elif keis == ord('A'):
+                fileName += 'A'
+            elif keis == ord('B'):
+                fileName += 'B'
+            elif keis == ord('C'):
+                fileName += 'C'
+            elif keis == ord('D'):
+                fileName += 'D'
+            elif keis == ord('E'):
+                fileName += 'E'
+            elif keis == ord('F'):
+                fileName += 'F'
+            elif keis == ord('G'):
+                fileName += 'G'
+            elif keis == ord('H'):
+                fileName += 'H'
+            elif keis == ord('I'):
+                fileName += 'I'
+            elif keis == ord('J'):
+                fileName += 'J'
+            elif keis == ord('K'):
+                fileName += 'K'
+            elif keis == ord('L'):
+                fileName += 'L'
+            elif keis == ord('M'):
+                fileName += 'M'
+            elif keis == ord('N'):
+                fileName += 'N'
+            elif keis == ord('O'):
+                fileName += 'O'
+            elif keis == ord('P'):
+                fileName += 'P'
+            elif keis == ord('Q'):
+                fileName += 'Q'
+            elif keis == ord('R'):
+                fileName += 'R'
+            elif keis == ord('S'):
+                fileName += 'S'
+            elif keis == ord('T'):
+                fileName += 'T'
+            elif keis == ord('U'):
+                fileName += 'U'
+            elif keis == ord('V'):
+                fileName += 'V'
+            elif keis == ord('W'):
+                fileName += 'W'
+            elif keis == ord('X'):
+                fileName += 'X'
+            elif keis == ord('Y'):
+                fileName += 'Y'
+            elif keis == ord('Z'):
+                fileName += 'Z'
     elif key == ord('e'):
         eraser = not eraser
+        lassoLoop = []
     elif key == ord('l'):
         lasso = not lasso
-        cv2.putText(image, "Draw A Closed Loop To Edit Properties.", (250, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 1)
-        cv2.imshow("DrawIt", image)
-        cv2.waitKey(1)
+        if not lasso:
+            selected = []
+            lassoLoop = []
+    elif key == ord('x'):
+        if selected != []:
+            for i in selected:
+                if i < len(points):
+                    points[i] = []
+            selected = []
+            lassoLoop = []
+    elif key == ord('d'):
+        if selected != []:
+            if not points[-1]:
+                points.pop()
+            newSelected = []
+            for i in selected:
+                if i < len(points):
+                    duplicated = [(p[0] + 50, p[1] + 50, p[2], p[3]) for p in points[i]]
+                    newSelected.append(len(points))
+                    points.append(duplicated)
+            points.append([])
+            selected = newSelected
+            lassoLoop = [(p[0] + 50, p[1] + 50) for p in lassoLoop]
 detector.close()
 capture.release()
 cv2.destroyAllWindows()
