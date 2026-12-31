@@ -1,1 +1,0 @@
-([('DrawIt', '/Users/krazybaboon/DrawIt/dist/DrawIt', 'EXECUTABLE')],)
