@@ -20,7 +20,7 @@ When Eraser is selected, the program tries to find points in this data structure
 
 #### Lasso Prerequisite
 
-A prerequisite for the following Lasso feature is that the Lasso is a closed loop, but since we do not have an infinite number of points and the curves cannot be represented by primitive functions, we must improvise. We first check if a segment's two points are on either side of another segment, and do the same for the corresponding segment to make sure they intersect. If there is one intersection we can guarantee there is a closed loop.
+A prerequisite for the following Lasso feature is that the Lasso is a closed loop, but since we do not have an infinite number of points and the curves cannot be represented by primitive functions, we must improvise. We first check if a segment's two points are on either side of another segment, and do the same for the corresponding segment to make sure they intersect by the IVT (Intermediate Value Theorem). If there is one intersection we can guarantee there is a closed loop.
 
 
 #### Lasso
@@ -32,8 +32,85 @@ Once we have determined if a point is in the loop it is rather simple to manipul
 
 ## How To Use It
 
-Make a palm (Or just put your index finger's point below the middle joint on your thumb) to stop drawing
+ - Make a fist (Or just put your index finger's point below the middle joint on your thumb) to stop drawing
 
+ - Otherwise, use your index finger to point to draw, keep your whole hand in frame
+
+ - Use the different buttons on keyboard to do the actions specified in the box in the top left corner
+
+ - For Lasso, draw a closed loop encompassing at least a little portion of all the strokes you want to select
+
+   - To drag selected strokes, begin your finger inside the lasso then move it. To stop, put your hand in a fist
+  
+   - To change the color of selected strokes, after selecting, press one of the color change buttons in top left
+  
+   - To change size of selected strokes, press + and - repeatedly
+  
+ - For Eraser, just drag your finger to where you want to delete
+
+## Setup Video
+
+## Setup
+
+### macOS Setup
+
+ 1. Download the zip from the release on GitHub.
+ 2. Open the file
+ 3. When it warns you that it is an application from the internet and it cannot be determined if it has malware, press Done
+ 4. Go to System Settings / Privacy and Security and scroll to the bottom
+ 5. It will say "DrawIt" was previously closed for potential malware, open anyway?
+ 6. Select open anyway, then if DrawIt does not automatically open, run the downloaded file once again.
+ 7. DrawIt will prompt you to turn on camera access for hand tracking, allow it.
+ 8. If DrawIt crashes after you allow it, run it once again.
+ 9. Be patient, it has to collect all the libraries so it takes a second to start
+ 10. Have fun drawing it! (get it?)
+
+### Windows Setup
+
+
+### Fallback
+
+ 1. Download the zip of the code from GitHub in the green button next to add files that says <Code>
+ 2. Open the folder in an IDE of your choice
+ 3. Initiate a virtual environment:
+'''
+bash
+python3 -m venv venv
+source venv/bin/activate
+"""
+ 4. Download dependencies:
+'''
+bash
+pip install -r requirements.txt
+'''
+ 5. Run the project either with the run button or:
+'''
+python3 main.py
+'''
+
+## Contributions
+
+I welcome contributions!
+
+### Steps:
+
+ 1. Fork the repo
+ 2. Create a new branch for changes
+ 3. Make your changes
+ 4. Commit and push your branch
+ 5. Open a PR and describe what you changed!
+
+### AI Disclosure:
+
+I kept the AI minimal when actually developing this project since I was not wrestling with different libraries. I used AI mainly in 2 places, one to setup the PyInstaller package, and other, to debug the VideoCapture() function in OpenCV to make sure that if one camera does not work it switches to another, since for my setup, I have an external webcam as well as my Mac and my continuity camera to my phone so VideoCapture(0), 1, and 2 worked. 
+
+### Note:
+
+Developing this project was really fun and I think it turned out really amazing and it feels almost surreal to just draw in midair to put it on the screen! I hope you enjoy it as well.
+
+A small tip, use it in a room where there is decent lighting and also there is no lighting pointing towards the webcam, also keep your webcam angled almost straight. Keep your whole hand in frame as well.
+
+### Thanks for looking at my project!
 
 
 
