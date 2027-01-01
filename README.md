@@ -46,6 +46,8 @@ Once we have determined if a point is in the loop it is rather simple to manipul
   
    - To change size of selected strokes, press + and - repeatedly
   
+   - Press d to duplicate, x to delete what is inside the Lasso
+  
  - For Eraser, just drag your finger to where you want to delete
 
 ## Setup Video
