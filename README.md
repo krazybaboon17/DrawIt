@@ -38,6 +38,8 @@ Once we have determined if a point is in the loop it is rather simple to manipul
 
  - Use the different buttons on keyboard to do the actions specified in the box in the top left corner
 
+ - Press s to save, saved PNGs go to downloads.
+
  - For Lasso, draw a closed loop encompassing at least a little portion of all the strokes you want to select
 
    - To drag selected strokes, begin your finger inside the lasso then move it. To stop, put your hand in a fist
@@ -57,17 +59,24 @@ Once we have determined if a point is in the loop it is rather simple to manipul
 ### macOS Setup
 
  1. Download the zip from the release on GitHub.
- 2. Open the file
- 3. When it warns you that it is an application from the internet and it cannot be determined if it has malware, press Done
- 4. Go to System Settings / Privacy and Security and scroll to the bottom
- 5. It will say "DrawIt" was previously closed for potential malware, open anyway?
- 6. Select open anyway, then if DrawIt does not automatically open, run the downloaded file once again.
- 7. DrawIt will prompt you to turn on camera access for hand tracking, allow it.
- 8. If DrawIt crashes after you allow it, run it once again.
- 9. Be patient, it has to collect all the libraries so it takes a second to start
- 10. Have fun drawing it! (get it?)
+ 2. Drag DrawIt to Applications
+ 3. Open the file
+ 4. When it warns you that it is an application from the internet and it cannot be determined if it has malware, press Done
+ 5. Go to System Settings / Privacy and Security and scroll to the bottom
+ 6. It will say "DrawIt" was previously closed for potential malware, open anyway?
+ 7. Select open anyway, then if DrawIt does not automatically open, run the downloaded file once again.
+ 8. DrawIt will prompt you to turn on camera access for hand tracking, allow it.
+ 9. If DrawIt crashes after you allow it, run it once again.
+ 10. Be patient, it has to collect all the libraries so it takes a second to start
+ 11. Have fun drawing it! (get it?)
 
 ### Windows Setup
+
+ 1. Download the exe file from the release on GitHub.
+ 2. Open the file in the file explorer app.
+ 3. Open the app by either double clicking or right clicking and pressing open
+ 4. If it warns you about anything, accept it all and continue
+ 5. Fullscreen the tab and enjoy!
 
 
 ### Fallback
@@ -113,6 +122,8 @@ Developing this project was really fun and I think it turned out really amazing 
 A small tip, use it in a room where there is decent lighting and also there is no lighting pointing towards the webcam, also keep your webcam angled almost straight. Keep your whole hand in frame as well.
 
 Also, it may act up when your head is behind your finger, so if that is a trouble, just move your head.
+
+Also, please try to use a computer with a higher resolution webcam, 1080p recommended, for best results, but it will work even with less.
 
 ### Thanks for looking at my project!
 
