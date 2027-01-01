@@ -112,6 +112,8 @@ Developing this project was really fun and I think it turned out really amazing 
 
 A small tip, use it in a room where there is decent lighting and also there is no lighting pointing towards the webcam, also keep your webcam angled almost straight. Keep your whole hand in frame as well.
 
+Also, it may act up when your head is behind your finger, so if that is a trouble, just move your head.
+
 ### Thanks for looking at my project!
 
 
