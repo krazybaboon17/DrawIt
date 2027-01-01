@@ -8,6 +8,7 @@ Sorry for the word vomit and such excessive explanations but I just thought the 
 
 ## Demo Video
 
+https://youtu.be/ys3D330ZlyQ
 
 ## How it Works
 
@@ -53,6 +54,8 @@ Once we have determined if a point is in the loop it is rather simple to manipul
  - For Eraser, just drag your finger to where you want to delete
 
 ## Setup Video
+
+https://youtu.be/eihyaI-B5V8
 
 ## Setup
 
